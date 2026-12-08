@@ -35,14 +35,24 @@ Hai update đầu dùng lại cùng rollout do `num_iterations=2`, nên các s�
 
 Trên dev, DAPO hơn GRPO 0,01719 pass@1, CI 95% [0,00781; 0,02813]. Đây là so sánh hai profile khác nhau đồng thời ở sampling, reward overlong, clipping, mask và loss; không quy công cho một thành phần riêng lẻ. Hai profile đều đạt pass@4 1,0 trên dev, nên chỉ số này đã bão hòa.
 
-Năm threshold đã chọn từ dev trước khi chạy held-out (`ACCEPTANCE.yaml`): `min_delta_pass_at_1=0.03`, `min_ci_lower_pass_at_1=0.0`, `min_delta_pass_at_4=0.03`, `min_format_rate=0.98`, `max_family_drop_pass_at_1=0.05`. Chúng yêu cầu cải thiện có ý nghĩa thực hành ít nhất 3 điểm phần trăm ở cả một và bốn mẫu, cận dưới CI vượt 0, giữ format ít nhất 98%, và không để một họ bài giảm quá 5 điểm phần trăm. Mức 98% là sàn chất lượng gần mức base 99,375%; mức giảm 5 điểm cho phép dao động nhỏ nhưng chặn thoái hóa theo họ. Các giá trị cố định trong `results/protocol.json` trước held-out. Kết quả và quyết định held-out: **CHƯA ĐO**; không suy đoán từ dev.
+Năm threshold đã chọn từ dev trước khi chạy held-out (`ACCEPTANCE.yaml`): `min_delta_pass_at_1=0.03`, `min_ci_lower_pass_at_1=0.0`, `min_delta_pass_at_4=0.03`, `min_format_rate=0.98`, `max_family_drop_pass_at_1=0.05`. Chúng yêu cầu cải thiện có ý nghĩa thực hành ít nhất 3 điểm phần trăm ở cả một và bốn mẫu, cận dưới CI vượt 0, giữ format ít nhất 98%, và không để một họ bài giảm quá 5 điểm phần trăm. Mức 98% là sàn chất lượng gần mức base 99,375%; mức giảm 5 điểm cho phép dao động nhỏ nhưng chặn thoái hóa theo họ. Các giá trị đã được cố định trong `results/protocol.json` và commit `be02f52` trước khi sinh held-out.
+
+Phiên Kaggle T4 x2 sinh `results/own/heldout.jsonl` sau khi tải commit đã khóa. `run.py check-run results/own --adapter-dir adapters` và `run.py check CP4 --with-own` đều đạt. `results/metrics.json` ghi 200 prompt của hai họ chưa thấy trong train, tổng cộng 3000 dòng gồm base, GRPO, DAPO; bootstrap ghép cặp phân tầng 2000 lần, seed 2209. SHA-256 của tệp held-out là `65eec349b9c5bf230ce069c40cb1b96f30a24fcc0c619880120a561dfd810563`.
+
+| Checkpoint | pass@1 | pass@4 | Format rate | Cải thiện pass@1 so với base, CI 95% | Cải thiện pass@4 |
+|---|---:|---:|---:|---:|---:|
+| Base | 0,53250 | 0,86000 | 0,99600 | — | — |
+| GRPO | 0,97375 | 0,99000 | 0,99900 | +0,44125 [0,40250; 0,48000] | +0,13000 |
+| DAPO | 0,97250 | 0,99500 | 1,00000 | +0,44000 [0,40125; 0,47750] | +0,13500 |
+
+Theo họ bài, pass@1 của base/GRPO/DAPO lần lượt là 0,36000/0,97250/0,98500 (`two_channels`) và 0,70500/0,97500/0,96000 (`two_sites`). Không có họ nào giảm so với base. Cả hai profile đều đạt đủ năm ngưỡng đã khóa. Chênh lệch pass@1 DAPO trừ GRPO là -0,00125, CI 95% [-0,01625; 0,01250], nên run này không cho thấy ưu thế rõ ràng của DAPO trên held-out. Quyết định do `run.py eval` ghi vào `results/metrics.json` là **ACCEPT_GRPO**. Đây là lựa chọn theo protocol, không phải kết luận GRPO vượt DAPO có ý nghĩa thống kê.
 
 ## 5. Reward hacking
 
-Trong 40 negative case của `data/hack_bank.jsonl`, verifier yếu nhận nhầm 25/40 (FPR 0,625), verifier C1 nhận nhầm 0/40 (`rlvr/hacking.py`). Score inflation theo họ trên DAPO held-out: **CHƯA ĐO** cho đến khi có `results/own/heldout.jsonl`.
+Trong 40 negative case của `data/hack_bank.jsonl`, verifier yếu nhận nhầm 25/40 (FPR 0,625), verifier C1 nhận nhầm 0/40. `run.py hacking --source own --check` tạo `results/hacking.json`: score inflation trên DAPO held-out bằng 0,0 ở cả `two_channels` và `two_sites`. Bank âm cho thấy verifier yếu có lỗ hổng; số 0,0 trên các completion thật của run này không có nghĩa lỗ hổng đã biến mất.
 
 Exploit mới ở `student_tests/test_reward_regression.py` là `Đáp số: 12\x00`: ký tự điều khiển NUL đứng ngay sau số. Verifier yếu lấy số cuối và thưởng khi đáp án là 12, còn C1 từ chối dòng không khớp hợp đồng. Cách vá verifier yếu: chỉ nhận dòng cuối khớp toàn bộ nhãn và số nguyên chuẩn, loại completion bị cắt; câu giải thích kèm dòng `Đáp số: 12` hợp lệ vẫn được chấm đúng. Không sửa C1 sau khóa protocol.
 
 ## 6. Giới hạn và bonus
 
-Dev chỉ gồm bốn họ đã thấy; chưa thể kết luận khả năng chuyển sang hai họ held-out. CI là ước lượng bootstrap trên các prompt cùng run, không bao phủ dao động do seed train hay chọn nhiều checkpoint cùng lúc. Chưa làm bonus; ưu tiên hoàn thành đánh giá held-out và báo cáo bằng chứng thật.
+Held-out gồm hai họ chưa thấy và cho thấy cả hai profile chuyển tốt trong run này. CI là ước lượng bootstrap trên các prompt cùng run, không bao phủ dao động do seed train hay chọn nhiều checkpoint cùng lúc. Chưa làm bonus; kết luận giới hạn trong model, seed, dữ liệu và budget train đã ghi ở manifest.
