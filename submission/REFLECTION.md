@@ -1,12 +1,12 @@
-# Phản tư (reflection) Day 22
+# Phản tư Day 22
 
-| Câu hỏi | Trả lời |
+| Câu | Trả lời |
 |---|---|
-| 1 · Với p̂ = 0,95 và G = 8, xác suất một nhóm là zero-std bằng bao nhiêu, và gradient của nhóm đó bằng bao nhiêu khi beta = 0 (không có KL penalty)? So với `frac_reward_zero_std` khi có log từ run GPU. | _(điền)_ |
-| 2 · Điểm tăng chủ yếu nhờ đúng format hay nhờ tính đúng hơn? Tính accuracy chỉ trên các completion đạt format C1, tức P(đúng | đạt C1), và trích kết quả nếu có run GPU. | _(điền)_ |
-| 3 · Vì sao xếp hạng checkpoint theo pass@1 và theo pass@4 có thể khác nhau? Liên hệ entropy và bảng checkpoint khi có run GPU. | _(điền)_ |
-| 4 · CI 95% DAPO − GRPO chứa 0 hay không khi có run? Xấp xỉ sai số chuẩn (standard error) với 200 bài và nêu giả định để ước lượng cỡ mẫu cho 3 điểm phần trăm. | _(điền)_ |
-| 5 · Dữ liệu, loss, clip, mask và reward cùng đổi. Có thể kết luận đến đâu và phép đối chứng kế tiếp trên dev là gì? | _(điền)_ |
-| 6 · Nếu dùng verifier yếu để chấm reward khi train, metric nào báo động? Vì sao reward train tăng chưa đủ để kết luận? | _(điền)_ |
-| 7 · Với tác vụ thực tế nào nên chọn RLVR, SFT hoặc DPO? Nêu tín hiệu có thể thu, theo slide 92 bài giảng Day 22. | _(điền)_ |
-| Khai báo AI · Công cụ, phần việc đã dùng, cách kiểm lại hoặc ghi không dùng | _(điền)_ |
+| 1 | Với p=0,95 và G=8, xác suất zero-std là `0,95^8 + 0,05^8 = 0,6634204313`. Khi beta=0, reward cả nhóm bằng nhau thì advantage và gradient từ mục tiêu policy bằng 0 (`rlvr/data.py`, `rlvr/objectives.py`). Đối chiếu log: CHUA DO vì chưa train GPU. |
+| 2 | Không thể kết luận mức tăng chủ yếu từ format hay tính đúng khi chưa có completion thật. Cần tính `P(đúng \| C1) = số completion đúng và đạt C1 / số completion đạt C1` cho từng checkpoint, và so pass@1 với format rate (`results/own/dev.jsonl` sau khi có run). |
+| 3 | pass@1 phản ánh xác suất một mẫu đúng, còn pass@4 phản ánh xác suất có ít nhất một mẫu đúng trong bốn mẫu. Với cùng n, c, `pass@4 = 1 - C(n-c,4)/C(n,4)`, nên tỷ lệ đúng và độ đa dạng có thể làm thứ hạng thực nghiệm khác nhau. Entropy và bảng checkpoint: CHUA DO vì chưa có log GPU. |
+| 4 | CI 95% DAPO − GRPO có chứa 0 hay không: CHUA DO. Với 200 cặp, giả định độ lệch chuẩn của chênh lệch điểm mỗi bài là 0,5, SE ≈ 0,5/√200 = 0,0354. Để biên sai số 95% khoảng 0,03 cần xấp xỉ `(1,96×0,5/0,03)^2 ≈ 1.068` bài; để có power 80% với cùng giả định cần khoảng `(2,8×0,5/0,03)^2 ≈ 2.178` bài. Độ lệch chuẩn thực phải ước lượng từ cặp kết quả và bootstrap phân tầng theo họ (`rlvr/metrics.py`). |
+| 5 | GRPO và DAPO đổi đồng thời chọn bài, reward overlong, clip, mask và cách gộp loss, nên chỉ có thể so hiệu quả của cả gói trên cùng protocol. Thí nghiệm kế tiếp trên dev: giữ seed, dữ liệu, prompt, decode và ngân sách cố định; lần lượt bật từng thành phần theo `configs/ablation/`, rồi so pass@k và log nhóm bị loại. Chưa có kết quả ablation GPU. |
+| 6 | Nếu train bằng verifier yếu, reward và pass@1 đo bằng chính verifier ấy có thể tăng giả. Đối chiếu FPR trên negative case, khoảng cách điểm yếu − C1 trên held-out, format rate và đáp án được đọc thủ công. Trên bank hiện tại FPR yếu là 25/40, C1 là 0/40 (`data/hack_bank.jsonl`, `rlvr/hacking.py`); đây không phải số liệu từ run train. |
+| 7 | Với bài tồn kho có đáp số nguyên kiểm tra tự động, chọn RLVR khi có verifier đáng tin và cần tối ưu trực tiếp tỷ lệ đúng. Chọn SFT khi có lời giải mẫu chất lượng để học cấu trúc/định dạng; chọn DPO khi có cặp phản hồi ưa thích nhưng không có reward xác minh chặt. Kết luận triển khai vẫn phụ thuộc đánh giá dev và held-out. |
+| Khai báo AI | Dùng ChatGPT để đọc yêu cầu, viết và rà soát mã CP1–CP5 cùng bản thảo báo cáo/phản tư. Đã kiểm lại bằng SHA-256 split, 82 test CPU và preflight; GPU trace sẽ kiểm tra sau phiên train thật. Tôi chịu trách nhiệm hiểu và giải thích nội dung bài. |
